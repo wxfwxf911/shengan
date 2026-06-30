@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>声案 — 专业音响方案工具</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="app-layout">
+        <!-- ===== 侧边栏 ===== -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-brand">
+                <div class="sidebar-logo">
+                    <div class="sidebar-logo-icon">SP</div>
+                    <span class="sidebar-logo-text">SoundPlan</span>
+                </div>
+                <div class="sidebar-logo-sub">Professional Audio</div>
+            </div>
+
+            <nav class="sidebar-nav" id="sidebar-nav">
+                <button class="sidebar-nav-item active" data-page="equipment">
+                    <span class="sidebar-nav-icon">&#9835;</span>
+                    设备库
+                </button>
+                <button class="sidebar-nav-item" data-page="inventory">
+                    <span class="sidebar-nav-icon">&#9741;</span>
+                    库存管理
+                </button>
+                <button class="sidebar-nav-item" data-page="projects">
+                    <span class="sidebar-nav-icon">&#9998;</span>
+                    项目方案
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                声案 v1.0 &copy; 2026
+            </div>
+        </aside>
+
+        <!-- ===== 主内容区 ===== -->
+        <main class="main-content">
+            <!-- 顶栏 -->
+            <div class="main-topbar">
+                <div style="display:flex;align-items:center;gap:12px;">
+                    <button class="mobile-menu-btn" id="mobile-menu-btn" onclick="toggleSidebar()">&#9776;</button>
+                    <div>
+                        <div class="main-topbar-title" id="topbar-title">设备库</div>
+                        <div class="main-topbar-breadcrumb">
+                            声案 <span>/</span> <span id="topbar-breadcrumb">设备库</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 页面主体 -->
+            <div class="main-body">
+                <!-- 设备库页面 -->
+                <section id="equipment-page" class="page active">
+                    <div class="page-header">
+                        <h2>设备库</h2>
+                        <button id="btn-add-equipment" class="btn btn-primary">+ 录入设备</button>
+                    </div>
+                    <div class="filters">
+                        <input type="text" id="search-input" placeholder="搜索品牌、型号...">
+                        <select id="brand-filter">
+                            <option value="">全部品牌</option>
+                        </select>
+                        <select id="category-filter">
+                            <option value="">全部类型</option>
+                        </select>
+                    </div>
+                    <div id="equipment-list" class="card-list"></div>
+                </section>
+
+                <!-- 库存页面 -->
+                <section id="inventory-page" class="page">
+                    <div class="page-header">
+                        <h2>库存管理</h2>
+                        <button id="btn-add-inventory" class="btn btn-primary">+ 添加库存</button>
+                    </div>
+                    <div id="inventory-list" class="table-wrapper"></div>
+                </section>
+
+                <!-- 项目方案页面 -->
+                <section id="projects-page" class="page">
+                    <div class="page-header">
+                        <h2>项目方案</h2>
+                        <button id="btn-add-project" class="btn btn-primary">+ 新建方案</button>
+                    </div>
+                    <div id="stats-dashboard" class="stats-dashboard" style="display:none;">
+                        <div class="stat-card">
+                            <div class="stat-card-header">
+                                <div class="stat-card-icon gold">&#9998;</div>
+                            </div>
+                            <div class="stat-card-value" id="stat-projects">-</div>
+                            <div class="stat-card-label">项目总数</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-header">
+                                <div class="stat-card-icon blue">&#9835;</div>
+                            </div>
+                            <div class="stat-card-value" id="stat-equipment">-</div>
+                            <div class="stat-card-label">设备总数</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-header">
+                                <div class="stat-card-icon green">&#9733;</div>
+                            </div>
+                            <div class="stat-card-value" id="stat-monthly">-</div>
+                            <div class="stat-card-label">本月方案</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-header">
+                                <div class="stat-card-icon purple">&#165;</div>
+                            </div>
+                            <div class="stat-card-value" id="stat-total-value">-</div>
+                            <div class="stat-card-label">累计报价</div>
+                        </div>
+                    </div>
+                    <div id="project-list" class="card-list"></div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- ===== 弹窗 ===== -->
+
+    <!-- 设备录入弹窗 -->
+    <div id="equipment-modal" class="modal">
+        <div class="modal-backdrop" data-close="equipment-modal"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>录入设备</h3>
+                <button class="btn-close" data-close="equipment-modal">&times;</button>
+            </div>
+            <form id="equipment-form">
+                <input type="hidden" id="equipment-id">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>品牌</label>
+                        <input type="text" name="brand" list="brand-list" required>
+                        <datalist id="brand-list">
+                            <option value="JBL"><option value="L-Acoustics">
+                            <option value="BOSE"><option value="EV">
+                            <option value="Shure"><option value="d&b audiotechnik">
+                            <option value="Meyer Sound"><option value="Yamaha">
+                            <option value="Sennheiser"><option value="Allen & Heath">
+                            <option value="Soundcraft"><option value="Midia">
+                            <option value="QSC"><option value="Crown">
+                            <option value="Powersoft"><option value="Lab.gruppen">
+                            <option value="BSS"><option value="Symetrix">
+                            <option value="XTA"><option value="Behringer">
+                        </datalist>
+                    </div>
+                    <div class="form-group">
+                        <label>型号</label>
+                        <input type="text" name="model" required>
+                    </div>
+                    <div class="form-group">
+                        <label>类别</label>
+                        <select name="category" id="category-select">
+                            <optgroup label="音箱类">
+                                <option value="speaker">全频音箱</option>
+                                <option value="subwoofer">超低音箱</option>
+                                <option value="line_array">线阵列</option>
+                                <option value="column">音柱</option>
+                                <option value="monitor">返听音箱</option>
+                                <option value="ceiling">吸顶音箱</option>
+                            </optgroup>
+                            <optgroup label="功放类">
+                                <option value="amplifier">模拟功放</option>
+                                <option value="digital_amp">数字功放</option>
+                            </optgroup>
+                            <optgroup label="处理器">
+                                <option value="processor">数字处理器</option>
+                                <option value="eq">均衡器</option>
+                                <option value="crossover">分频器</option>
+                                <option value="feedback">反馈抑制器</option>
+                                <option value="matrix">音频矩阵</option>
+                                <option value="dsp">DSP处理器</option>
+                            </optgroup>
+                            <optgroup label="调音台">
+                                <option value="mixer_analog">模拟调音台</option>
+                                <option value="mixer_digital">数字调音台</option>
+                                <option value="mixer">调音台（通用）</option>
+                            </optgroup>
+                            <optgroup label="话筒">
+                                <option value="microphone_wired">有线话筒</option>
+                                <option value="microphone_wireless">无线话筒</option>
+                                <option value="microphone_headset">头戴话筒</option>
+                                <option value="microphone_lavalier">领夹话筒</option>
+                                <option value="microphone_gooseneck">鹅颈话筒</option>
+                                <option value="microphone">话筒（通用）</option>
+                            </optgroup>
+                            <optgroup label="效果与周边">
+                                <option value="effects">效果器</option>
+                                <option value="compressor">压限器</option>
+                                <option value="gate">噪声门</option>
+                                <option value="recorder">录音机</option>
+                                <option value="di_box">DI盒</option>
+                                <option value="converter">信号转换器</option>
+                            </optgroup>
+                            <optgroup label="其他">
+                                <option value="sequencer">电源时序器</option>
+                                <option value="rack">机柜</option>
+                                <option value="cable">线材</option>
+                                <option value="stand">支架</option>
+                                <option value="other">其他</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>尺寸</label>
+                        <input type="text" name="dimensions" placeholder="例: 600x400x350mm">
+                    </div>
+                    <div class="form-group">
+                        <label>重量 (kg)</label>
+                        <input type="number" step="0.1" name="weight_kg">
+                    </div>
+                    <div class="form-group">
+                        <label>成本价 (¥)</label>
+                        <input type="number" step="0.01" name="cost_price">
+                    </div>
+                    <div class="form-group full-width">
+                        <label>产品图片</label>
+                        <input type="file" name="image" accept="image/*">
+                    </div>
+                    <div class="form-group full-width">
+                        <label>描述</label>
+                        <textarea name="description" rows="3"></textarea>
+                    </div>
+                </div>
+                <div id="extra-fields-container" class="form-grid"></div>
+                <input type="hidden" name="extra_params" id="extra-params-input" value="{}">
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-close="equipment-modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 项目弹窗 -->
+    <div id="project-modal" class="modal">
+        <div class="modal-backdrop" data-close="project-modal"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>新建方案</h3>
+                <button class="btn-close" data-close="project-modal">&times;</button>
+            </div>
+            <form id="project-form">
+                <input type="hidden" id="project-id">
+                <div class="form-group">
+                    <label>项目名称</label>
+                    <input type="text" name="name" required>
+                </div>
+                <div class="form-group">
+                    <label>客户</label>
+                    <input type="text" name="client">
+                </div>
+                <div class="form-group">
+                    <label>活动日期</label>
+                    <input type="date" name="event_date">
+                </div>
+                <div class="form-group">
+                    <label>地点</label>
+                    <input type="text" name="location">
+                </div>
+                <div class="form-group">
+                    <label>备注</label>
+                    <textarea name="notes" rows="3"></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-close="project-modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 添加方案明细弹窗 -->
+    <div id="item-modal" class="modal">
+        <div class="modal-backdrop" data-close="item-modal"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>添加设备到方案</h3>
+                <button class="btn-close" data-close="item-modal">&times;</button>
+            </div>
+            <form id="item-form">
+                <input type="hidden" id="item-project-id">
+                <div class="form-group">
+                    <label>选择设备</label>
+                    <select name="equipment_id" required></select>
+                </div>
+                <div class="form-group">
+                    <label>数量</label>
+                    <input type="number" name="quantity" value="1" min="1" required>
+                </div>
+                <div class="form-group">
+                    <label>单价 (¥)</label>
+                    <input type="number" step="0.01" name="unit_price">
+                </div>
+                <div class="form-group">
+                    <label>备注</label>
+                    <input type="text" name="notes">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-close="item-modal">取消</button>
+                    <button type="submit" class="btn btn-primary">添加</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 库存弹窗 -->
+    <div id="inventory-modal" class="modal">
+        <div class="modal-backdrop" data-close="inventory-modal"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>添加库存</h3>
+                <button class="btn-close" data-close="inventory-modal">&times;</button>
+            </div>
+            <form id="inventory-form">
+                <div class="form-group">
+                    <label>选择设备</label>
+                    <select name="equipment_id" id="inventory-equipment-select" required>
+                        <option value="">-- 请选择设备 --</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>数量</label>
+                    <input type="number" name="quantity" value="1" min="1" required>
+                </div>
+                <div class="form-group">
+                    <label>位置</label>
+                    <input type="text" name="location" placeholder="例: 仓库 A-3">
+                </div>
+                <div class="form-group">
+                    <label>状态</label>
+                    <select name="status">
+                        <option value="available">可用</option>
+                        <option value="rented">已出租</option>
+                        <option value="repair">维修中</option>
+                        <option value="sold">已售出</option>
+                        <option value="unavailable">缺货</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>序列号</label>
+                    <input type="text" name="serial_number" placeholder="选填，用于追踪">
+                </div>
+                <div class="form-group">
+                    <label>资产标签</label>
+                    <input type="text" name="asset_tag" placeholder="选填，内部编号">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-close="inventory-modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 项目详情弹窗 -->
+    <div id="project-detail-modal" class="modal modal-large">
+        <div class="modal-backdrop" data-close="project-detail-modal"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="project-detail-title">方案详情</h3>
+                <button class="btn-close" data-close="project-detail-modal">&times;</button>
+            </div>
+            <div id="project-detail-content" class="project-detail"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-close="project-detail-modal">关闭</button>
+                <button id="btn-add-item" class="btn btn-primary">+ 添加设备</button>
+                <button id="btn-print-proposal" class="btn btn-primary">打印方案</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 通知容器 -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="/js/app.js"></script>
+</body>
+</html>

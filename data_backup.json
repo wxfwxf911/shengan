@@ -1,0 +1,4 @@
+[
+  {"id": 1, "brand": "意大利漫佳", "model": "PKS-12", "category": "speaker", "power_w": 400, "impedance_ohm": 8, "sensitivity_db": 97.0, "frequency_response": "50HZ-18000HZ", "dimensions": "570mmX360mmX380mm", "weight_kg": 26.5, "interfaces": "XLR", "description": "音箱", "image_path": "/uploads/equipment/1_715f4c00.png", "cost_price": 1800.0},
+  {"id": 2, "brand": "意大利漫佳", "model": "PKS-10", "category": "speaker", "power_w": 300, "impedance_ohm": 8, "sensitivity_db": 97.0, "frequency_response": "50HZ-18000HZ", "dimensions": "570mmX360mmX380mm", "weight_kg": 26.5, "interfaces": "XLR", "description": null, "image_path": "/uploads/equipment/2_22c38c7d.png", "cost_price": 1500.0}
+]
