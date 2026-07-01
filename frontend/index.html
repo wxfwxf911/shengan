@@ -284,11 +284,12 @@
         <div class="modal-backdrop" data-close="item-modal"></div>
         <div class="modal-content">
             <div class="modal-header">
-                <h3>添加设备到方案</h3>
+                <h3 id="item-modal-title">添加设备到方案</h3>
                 <button class="btn-close" data-close="item-modal">&times;</button>
             </div>
             <form id="item-form">
                 <input type="hidden" id="item-project-id">
+                <input type="hidden" id="item-edit-id">
                 <div class="form-group">
                     <label>选择设备</label>
                     <select name="equipment_id" required></select>
@@ -318,10 +319,11 @@
         <div class="modal-backdrop" data-close="inventory-modal"></div>
         <div class="modal-content">
             <div class="modal-header">
-                <h3>添加库存</h3>
+                <h3 id="inventory-modal-title">添加库存</h3>
                 <button class="btn-close" data-close="inventory-modal">&times;</button>
             </div>
             <form id="inventory-form">
+                <input type="hidden" id="inventory-id">
                 <div class="form-group">
                     <label>选择设备</label>
                     <select name="equipment_id" id="inventory-equipment-select" required>
@@ -373,6 +375,8 @@
             <div id="project-detail-content" class="project-detail"></div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-close="project-detail-modal">关闭</button>
+                <button id="btn-edit-project" class="btn btn-secondary">编辑方案</button>
+                <button id="btn-delete-project" class="btn btn-danger">删除方案</button>
                 <button id="btn-add-item" class="btn btn-primary">+ 添加设备</button>
                 <button id="btn-print-proposal" class="btn btn-primary">打印方案</button>
             </div>

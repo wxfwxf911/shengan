@@ -68,6 +68,17 @@ def delete_project_item(project_id: int, item_id: int, db: Session = Depends(get
     return {"message": "已删除"}
 
 
+@router.put("/{project_id}/items/{item_id}")
+def update_project_item(project_id: int, item_id: int, data: schemas.ProposalItemUpdate, db: Session = Depends(get_db)):
+    """更新方案明细（数量、单价、备注）"""
+    item = crud.update_proposal_item(db, item_id, data)
+    if not item:
+        raise HTTPException(status_code=404, detail="明细不存在")
+    from backend.models import Equipment
+    item.equipment = db.query(Equipment).filter(Equipment.id == item.equipment_id).first()
+    return item
+
+
 @router.get("/{project_id}/pdf")
 def download_project_pdf(project_id: int, db: Session = Depends(get_db)):
     """生成并下载方案 PDF 文件"""

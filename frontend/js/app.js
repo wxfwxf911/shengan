@@ -518,6 +518,8 @@ function initModals() {
     document.getElementById('btn-add-inventory').addEventListener('click', () => openInventoryModal());
     document.getElementById('btn-add-item').addEventListener('click', () => openItemModal());
     document.getElementById('btn-print-proposal').addEventListener('click', () => printProposal());
+    document.getElementById('btn-edit-project').addEventListener('click', () => editProject());
+    document.getElementById('btn-delete-project').addEventListener('click', () => deleteProject());
 }
 
 function openModal(modalId) {
@@ -531,7 +533,7 @@ function closeModal(modalId) {
 // 通用 API 请求
 async function apiGet(url) {
     const res = await fetch(API_BASE + url);
-    if (!res.ok) throw new Error('请求失败');
+    if (!res.ok) throw await parseApiError(res);
     return await res.json();
 }
 
@@ -540,7 +542,7 @@ async function apiPost(url, data) {
         method: 'POST',
         body: data
     });
-    if (!res.ok) throw new Error('请求失败');
+    if (!res.ok) throw await parseApiError(res);
     return await res.json();
 }
 
@@ -549,14 +551,49 @@ async function apiPut(url, data) {
         method: 'PUT',
         body: data
     });
-    if (!res.ok) throw new Error('请求失败');
+    if (!res.ok) throw await parseApiError(res);
     return await res.json();
 }
 
 async function apiDelete(url) {
     const res = await fetch(API_BASE + url, { method: 'DELETE' });
-    if (!res.ok) throw new Error('请求失败');
+    if (!res.ok) throw await parseApiError(res);
     return await res.json();
+}
+
+async function parseApiError(res) {
+    try {
+        const data = await res.json();
+        if (Array.isArray(data.detail)) {
+            const msgs = data.detail.map(d => d.msg || d.toString());
+            return new Error(`请求失败 (${res.status}): ${msgs.join('; ')}`);
+        }
+        return new Error(`请求失败 (${res.status}): ${data.detail || data.message || res.statusText}`);
+    } catch (e) {
+        return new Error(`请求失败 (${res.status}): ${res.statusText}`);
+    }
+}
+
+// 清除设备筛选条件
+function clearEquipmentFilters() {
+    document.getElementById('search-input').value = '';
+    document.getElementById('brand-filter').value = '';
+    document.getElementById('category-filter').value = '';
+    updateFilterActiveState();
+    loadEquipment();
+}
+
+// 高亮有值的筛选框
+function updateFilterActiveState() {
+    const inputs = ['search-input', 'brand-filter', 'category-filter'];
+    inputs.forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.value) {
+            el.classList.add('filter-active');
+        } else if (el) {
+            el.classList.remove('filter-active');
+        }
+    });
 }
 
 // 加载设备列表
@@ -573,6 +610,7 @@ async function loadEquipment() {
 
         const data = await apiGet(url);
         renderEquipment(data.items || data);
+        updateFilterActiveState();
         loadFilterOptions();
     } catch (err) {
         console.error('加载设备失败:', err);
@@ -582,11 +620,17 @@ async function loadEquipment() {
 function renderEquipment(items) {
     const container = document.getElementById('equipment-list');
     if (!items || items.length === 0) {
+        const search = document.getElementById('search-input').value;
+        const brand = document.getElementById('brand-filter').value;
+        const category = document.getElementById('category-filter').value;
+        const hasFilters = search || brand || category;
+
         container.innerHTML = `
             <div class="empty-state" style="grid-column:1/-1;">
-                <div class="empty-state-icon">&#9835;</div>
-                <h3>暂无设备</h3>
-                <p>点击"+ 录入设备"开始建立设备库</p>
+                <div class="empty-state-icon">${hasFilters ? '&#128269;' : '&#9835;'}</div>
+                <h3>${hasFilters ? '当前筛选无结果' : '暂无设备'}</h3>
+                <p>${hasFilters ? '试试调整或清除筛选条件' : '点击"+ 录入设备"开始建立设备库'}</p>
+                ${hasFilters ? '<button class="btn btn-secondary" onclick="clearEquipmentFilters()" style="margin-top:12px;">清除筛选</button>' : ''}
             </div>
         `;
         return;
@@ -825,6 +869,14 @@ function initForms() {
         const extraParams = collectExtraParams();
         formData.set('extra_params', JSON.stringify(extraParams));
 
+        // 空数字字段删除，避免后端 Float 校验失败
+        ['cost_price', 'weight_kg'].forEach(key => {
+            const value = formData.get(key);
+            if (value === '' || value === null || value === undefined) {
+                formData.delete(key);
+            }
+        });
+
         try {
             if (id) {
                 await apiPut(`/equipment/${id}`, formData);
@@ -849,17 +901,19 @@ function initForms() {
 
     try {
         if (id) {
-            await apiPut(`/projects/${id}`, {
+            const res = await fetch(API_BASE + `/projects/${id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(data)
             });
+            if (!res.ok) throw new Error('更新失败');
         } else {
-            await fetch(API_BASE + '/projects', {
+            const res = await fetch(API_BASE + '/projects', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(data)
             });
+            if (!res.ok) throw new Error('创建失败');
         }
         closeModal('project-modal');
         loadProjects();
@@ -874,6 +928,7 @@ function initForms() {
         e.preventDefault();
         const form = e.target;
         const formData = new FormData(form);
+        const editId = document.getElementById('item-edit-id').value;
         const data = Object.fromEntries(formData.entries());
         // 清理空字符串，避免后端 Pydantic 校验失败
         for (const [k, v] of Object.entries(data)) {
@@ -884,24 +939,42 @@ function initForms() {
         const projectId = document.getElementById('item-project-id').value;
 
         try {
-            await fetch(API_BASE + `/projects/${projectId}/items`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
-            });
+            if (editId) {
+                // 编辑模式：只更新数量、单价、备注
+                const updateData = { quantity: data.quantity };
+                if (data.unit_price !== undefined) updateData.unit_price = data.unit_price;
+                if (data.notes !== undefined) updateData.notes = data.notes;
+                const res = await fetch(API_BASE + `/projects/${projectId}/items/${editId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(updateData)
+                });
+                if (!res.ok) throw new Error('更新失败');
+            } else {
+                const res = await fetch(API_BASE + `/projects/${projectId}/items`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (!res.ok) throw new Error('添加失败');
+            }
+            // 恢复 select 状态
+            document.querySelector('#item-form select[name="equipment_id"]').disabled = false;
             closeModal('item-modal');
             openProjectDetail(projectId);
-            showToast('设备已添加到方案', 'success');
+            showToast(editId ? '设备明细已更新' : '设备已添加到方案', 'success');
         } catch (err) {
-            showToast('添加失败: ' + err.message, 'error');
+            showToast('保存失败: ' + err.message, 'error');
         }
     });
 }
 
 // 打开库存弹窗，加载设备列表
-async function openInventoryModal() {
+async function openInventoryModal(inventory = null) {
     const form = document.getElementById('inventory-form');
     form.reset();
+    document.getElementById('inventory-id').value = inventory ? inventory.id : '';
+    document.getElementById('inventory-modal-title').textContent = inventory ? '编辑库存' : '添加库存';
     document.getElementById('inventory-equipment-select').innerHTML = '<option value="">-- Loading... --</option>';
 
     try {
@@ -914,6 +987,16 @@ async function openInventoryModal() {
         }
         select.innerHTML = '<option value="">-- 请选择设备 --</option>' +
             data.items.map(e => `<option value="${e.id}">${e.brand} ${e.model} (${formatCategory(e.category)})</option>`).join('');
+
+        if (inventory) {
+            form.querySelector('[name="equipment_id"]').value = inventory.equipment_id;
+            form.querySelector('[name="quantity"]').value = inventory.quantity;
+            form.querySelector('[name="location"]').value = inventory.location || '';
+            form.querySelector('[name="status"]').value = inventory.status;
+            form.querySelector('[name="serial_number"]').value = inventory.serial_number || '';
+            form.querySelector('[name="asset_tag"]').value = inventory.asset_tag || '';
+        }
+
         openModal('inventory-modal');
     } catch (err) {
         console.error('加载设备列表失败:', err);
@@ -926,6 +1009,7 @@ function initInventoryForm() {
     document.getElementById('inventory-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const formData = new FormData(e.target);
+        const id = document.getElementById('inventory-id').value;
         const data = {
             equipment_id: parseInt(formData.get('equipment_id')),
             quantity: parseInt(formData.get('quantity')),
@@ -936,14 +1020,24 @@ function initInventoryForm() {
         };
         if (!data.equipment_id) { showToast('请选择设备', 'error'); return; }
         try {
-            await fetch(API_BASE + '/inventory', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
-            });
+            if (id) {
+                const res = await fetch(API_BASE + `/inventory/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (!res.ok) throw new Error('更新失败');
+            } else {
+                const res = await fetch(API_BASE + '/inventory', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (!res.ok) throw new Error('保存失败');
+            }
             closeModal('inventory-modal');
             loadInventory();
-            showToast('库存记录已添加', 'success');
+            showToast(id ? '库存已更新' : '库存记录已添加', 'success');
         } catch (err) {
             showToast('保存失败: ' + (err.message || '未知错误'), 'error');
         }
@@ -995,7 +1089,10 @@ function renderInventory(items) {
                         <td><span class="status-badge status-${item.status}">${formatStatus(item.status)}</span></td>
                         <td>${item.serial_number || '-'}</td>
                         <td>${item.asset_tag || '-'}</td>
-                        <td><button class="btn btn-danger btn-small" onclick="deleteInventory(${item.id})">删除</button></td>
+                        <td>
+                        <button class="btn-icon" onclick="editInventory(${item.id})" title="编辑" style="margin-right:6px;">&#9998;</button>
+                        <button class="btn btn-danger btn-small" onclick="deleteInventory(${item.id})">删除</button>
+                    </td>
                     </tr>
                 `).join('')}
             </tbody>
@@ -1022,6 +1119,16 @@ async function deleteInventory(id) {
         showToast('库存记录已删除', 'success');
     } catch (err) {
         showToast('删除失败', 'error');
+    }
+}
+
+async function editInventory(id) {
+    try {
+        const data = await apiGet('/inventory');
+        const item = (data.items || data).find(i => i.id === id);
+        if (item) openInventoryModal(item);
+    } catch (err) {
+        showToast('加载库存信息失败', 'error');
     }
 }
 
@@ -1150,7 +1257,10 @@ async function openProjectDetail(id) {
                                     <td class="text-right">${item.unit_price ? '¥' + item.unit_price.toFixed(2) : '-'}</td>
                                     <td class="text-right">${item.unit_price ? '¥' + subtotal.toFixed(2) : '-'}</td>
                                     <td>${item.notes || '-'}</td>
-                                    <td><button class="btn btn-danger btn-small" onclick="deleteProposalItem(${item.id}, event)">移除</button></td>
+                                    <td>
+                                        <button class="btn-icon" onclick="editProposalItem(${item.id}, event)" title="编辑" style="margin-right:6px;">&#9998;</button>
+                                        <button class="btn btn-danger btn-small" onclick="deleteProposalItem(${item.id}, event)">移除</button>
+                                    </td>
                                 </tr>
                             `;
                         }).join('')}
@@ -1174,17 +1284,18 @@ async function openProjectDetail(id) {
     }
 }
 
-async function openItemModal() {
+async function openItemModal(item = null) {
     if (!currentProject) return;
 
     try {
         document.getElementById('item-form').reset();
+        document.getElementById('item-edit-id').value = item ? item.id : '';
+        document.getElementById('item-modal-title').textContent = item ? '编辑设备明细' : '添加设备到方案';
         const equipment = await apiGet('/equipment');
         const items = equipment.items || equipment;
         const select = document.querySelector('#item-form select[name="equipment_id"]');
-        select.innerHTML = items.map(item => `<option value="${item.id}" data-cost="${item.cost_price || ''}">${item.brand} ${item.model}</option>`).join('');
+        select.innerHTML = items.map(eq => `<option value="${eq.id}" data-cost="${eq.cost_price || ''}">${eq.brand} ${eq.model}</option>`).join('');
 
-        // 自动预填单价（默认用成本价）
         const priceInput = document.querySelector('#item-form input[name="unit_price"]');
         function autoFillPrice() {
             const selected = select.options[select.selectedIndex];
@@ -1194,8 +1305,19 @@ async function openItemModal() {
                 priceInput.placeholder = '成本价：' + cost;
             }
         }
-        autoFillPrice(); // 初始预填
-        select.addEventListener('change', autoFillPrice);
+
+        if (item) {
+            // 编辑模式：回填数据，禁用设备选择
+            select.value = item.equipment_id;
+            select.disabled = true;
+            document.querySelector('#item-form input[name="quantity"]').value = item.quantity;
+            document.querySelector('#item-form input[name="unit_price"]').value = item.unit_price || '';
+            document.querySelector('#item-form input[name="notes"]').value = item.notes || '';
+        } else {
+            select.disabled = false;
+            autoFillPrice();
+            select.onchange = autoFillPrice;
+        }
 
         document.getElementById('item-project-id').value = currentProject.id;
         openModal('item-modal');
@@ -1218,6 +1340,13 @@ async function deleteProposalItem(itemId, event) {
     }
 }
 
+function editProposalItem(itemId, event) {
+    event.stopPropagation();
+    if (!currentProject || !currentProject.items) return;
+    const item = currentProject.items.find(i => i.id === itemId);
+    if (item) openItemModal(item);
+}
+
 function printProposal() {
     if (!currentProject) return;
 
@@ -1227,5 +1356,26 @@ function printProposal() {
         printWindow.focus();
     } else {
         showToast('请允许弹窗以打印方案', 'info');
+    }
+}
+
+// 编辑方案信息
+function editProject() {
+    if (!currentProject) return;
+    closeModal('project-detail-modal');
+    openProjectModal(currentProject);
+}
+
+// 删除方案
+async function deleteProject() {
+    if (!currentProject) return;
+    if (!confirm('确定删除这个方案？删除后无法恢复。')) return;
+    try {
+        await apiDelete(`/projects/${currentProject.id}`);
+        closeModal('project-detail-modal');
+        loadProjects();
+        showToast('方案已删除', 'success');
+    } catch (err) {
+        showToast('删除失败', 'error');
     }
 }

@@ -137,6 +137,16 @@ def delete_proposal_item(db: Session, item_id: int):
         db.commit()
     return db_item
 
+def update_proposal_item(db: Session, item_id: int, item: schemas.ProposalItemUpdate):
+    db_item = db.query(models.ProposalItem).filter(models.ProposalItem.id == item_id).first()
+    if not db_item:
+        return None
+    for field, value in item.dict(exclude_unset=True).items():
+        setattr(db_item, field, value)
+    db.commit()
+    db.refresh(db_item)
+    return db_item
+
 # =================== 库存 ===================
 
 def create_inventory(db: Session, inventory: schemas.InventoryCreate):

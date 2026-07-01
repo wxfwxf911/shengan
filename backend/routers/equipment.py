@@ -7,12 +7,12 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, File, UploadFile, Form, Query
 from sqlalchemy.orm import Session
 
-from backend.database import get_db
+from backend.database import get_db, UPLOAD_EQUIPMENT_DIR
 from backend import crud, schemas
 
 router = APIRouter(prefix="/api/equipment", tags=["equipment"])
 
-UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "uploads", "equipment")
+UPLOAD_DIR = UPLOAD_EQUIPMENT_DIR
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 
